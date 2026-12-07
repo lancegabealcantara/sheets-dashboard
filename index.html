@@ -1,1 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Materials & Inventory Operations Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <style>
+    /* Custom scrollbar for wide SAP tables */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
 
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900 border-b border-slate-800 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center font-bold text-white shadow-lg shadow-red-600/20">
+          SAP
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Material Inventory & Logistics Dashboard</h1>
+          <p id="syncStatus" class="text-xs text-slate-400">Connecting to Google Sheets...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div class="relative flex-1 md:w-64">
+          <input
+            type="text"
+            id="globalSearch"
+            placeholder="Search material, PO, plant..."
+            class="w-full bg-slate-800 border border-slate-700 rounded-lg pl-3 pr-8 py-2 text-sm text-slate-100 placeholder-slate-400 focus:outline-none focus:border-red-500"
+          />
+          <button onclick="clearSearch()" id="clearSearchBtn" class="hidden absolute right-2.5 top-2 text-slate-400 hover:text-white text-sm">✕</button>
+        </div>
+        <button
+          onclick="loadAllSheets()"
+          class="bg-red-600 hover:bg-red-500 active:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition flex items-center gap-2 shrink-0"
+        >
+          <span>↻</span> Sync
+        </button>
+      </div>
+    </div>
+
+    <!-- Sheet Navigation Tabs -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 overflow-x-auto">
+      <nav id="tabNav" class="flex space-x-1 border-t border-slate-800/80 pt-2 pb-1 text-sm font-medium">
+        <!-- Tabs injected dynamically -->
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Loading Skeleton / Alert -->
+    <div id="loadingBanner" class="bg-slate-900 border border-slate-800 rounded-xl p-6 text-center">
+      <div class="inline-block w-6 h-6 border-2 border-red-500 border-t-transparent rounded-full animate-spin mb-2"></div>
+      <p class="text-sm text-slate-300">Fetching live data across all 10 Google Sheet tabs...</p>
+    </div>
+
+    <!-- OVERVIEW VIEW (All Sheets Summary) -->
+    <section id="overviewSection" class="hidden space-y-6">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4" id="overviewCards">
+        <!-- 10 Sheet Summary Cards injected here -->
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-1">Record Volume by Module / Tab</h2>
+          <p class="text-xs text-slate-500 mb-4">Active line items across connected SAP exports</p>
+          <canvas id="overviewBarChart" height="150"></canvas>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <h2 class="text-sm font-semibold text-slate-300 mb-1">Movements & Open Pipeline Comparison</h2>
+          <p class="text-xs text-slate-500 mb-4">641 vs 101 Movements, Open POs (ME2N), Reservations (MB25) & Fallout</p>
+          <canvas id="overviewDoughnutChart" height="150"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- INDIVIDUAL SHEET DETAIL VIEW -->
+    <section id="detailSection" class="hidden space-y-6">
+      <!-- Dynamic KPI Row -->
+      <div id="detailKpis" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- Dynamic Visual Chart -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div>
+            <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Data Breakdown</h2>
+            <p id="chartSubtitle" class="text-xs text-slate-400">Auto-grouped from active sheet columns</p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-slate-400">Group By:</label>
+            <select id="groupBySelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200"></select>
+            <label class="text-slate-400 ml-2">Metric:</label>
+            <select id="metricSelect" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200"></select>
+          </div>
+        </div>
+        <div class="h-64">
+          <canvas id="detailChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Data Table -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 id="tableTitle" class="text-sm font-semibold text-slate-200">Sheet Records</h2>
+            <p id="tableCount" class="text-xs text-slate-400">Showing 0 rows</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="prevPage()" id="prevBtn" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 rounded text-xs">Previous</button>
+            <span id="pageIndicator" class="text-xs text-slate-400">Page 1</span>
+            <button onclick="nextPage()" id="nextBtn" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 rounded text-xs">Next</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[520px]">
+          <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead id="tableHead" class="bg-slate-800/90 text-slate-300 uppercase tracking-wider sticky top-0"></thead>
+            <tbody id="tableBody" class="divide-y divide-slate-800/70"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ==========================================
+    // 1. PUBLISHED GOOGLE SHEETS ENDPOINTS
+    // ==========================================
+    const BASE_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTWC5zSC9tOJIxLhmKLQzcgtMke7hMEkKgAgB0TXTC0RiuCoumJOoHbDKg_08X9clsHMPkt2UlsFzIu/pub";
+
+    const SHEETS_CONFIG = [
+      { key: "overview", label: "Overview", isOverview: true },
+      { key: "mb52",    label: "MB52 (Stock)",     gid: "1980046755", desc: "Warehouse Stock On-Hand" },
+      { key: "po",      label: "PO",               gid: "0",          desc: "Purchase Orders" },
+      { key: "me2n",    label: "ME2N (Open PO)",   gid: "2120436953", desc: "POs by PO Number" },
+      { key: "m641",    label: "641 (Issuance)",   gid: "1468692132", desc: "Goods Issue / Transfer" },
+      { key: "m101",    label: "101 (Receipt)",    gid: "1121648050", desc: "Goods Receipt" },
+      { key: "mb25",    label: "MB25 (Reserv.)",   gid: "1564532318", desc: "Reservation List" },
+      { key: "mrp",     label: "MRP",              gid: "2015769319", desc: "Material Requirements" },
+      { key: "trend",   label: "TREND",            gid: "495087800",  desc: "Consumption Trend" },
+      { key: "fallout", label: "FALLOUT",          gid: "79745481",   desc: "Fallout / Exceptions" },
+      { key: "ref",     label: "REF",              gid: "656984321",  desc: "Reference & Thresholds" }
+    ];
+
+    // ==========================================
+    // 2. APPLICATION STATE
+    // ==========================================
+    const store = {}; // Holds parsed rows for each tab key
+    let activeTab = "overview";
+    let currentPage = 1;
+    const rowsPerPage = 50;
+    let searchQuery = "";
+
+    let overviewBarChart = null;
+    let overviewDoughnutChart = null;
+    let detailChartInstance = null;
+
+    // ==========================================
+    // 3. DATA FETCHING
+    // ==========================================
+    function fetchCsv(gid) {
+      const url = `${BASE_URL}?gid=${gid}&single=true&output=csv&_t=${Date.now()}`;
+      return new Promise((resolve) => {
+        Papa.parse(url, {
+          download: true,
+          header: true,
+          skipEmptyLines: true,
+          complete: (res) => resolve(res.data || []),
+          error: (err) => {
+            console.warn(`Failed loading gid=${gid}:`, err);
+            resolve([]);
+          }
+        });
+      });
+    }
+
+    async function loadAllSheets() {
+      document.getElementById("syncStatus").textContent = "Syncing all 10 tabs...";
+      document.getElementById("loadingBanner").classList.remove("hidden");
+
+      const dataTabs = SHEETS_CONFIG.filter(s => !s.isOverview);
+      const results = await Promise.all(dataTabs.map(s => fetchCsv(s.gid)));
+
+      dataTabs.forEach((tab, idx) => {
+        // Clean trailing whitespace in headers/values
+        store[tab.key] = results[idx].map(row => {
+          const cleanRow = {};
+          Object.keys(row).forEach(k => {
+            const cleanKey = k.trim();
+            if (cleanKey) cleanRow[cleanKey] = typeof row[k] === "string" ? row[k].trim() : row[k];
+          });
+          return cleanRow;
+        });
+      });
+
+      const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById("syncStatus").textContent = `Live synced • Last updated ${now}`;
+      document.getElementById("loadingBanner").classList.add("hidden");
+
+      renderNavTabs();
+      switchTab(activeTab);
+    }
+
+    // ==========================================
+    // 4. NAVIGATION & TAB SWITCHING
+    // ==========================================
+    function renderNavTabs() {
+      const nav = document.getElementById("tabNav");
+      nav.innerHTML = SHEETS_CONFIG.map(tab => {
+        const count = tab.isOverview ? "" : ` (${(store[tab.key] || []).length})`;
+        const isActive = activeTab === tab.key;
+        return `
+          <button
+            onclick="switchTab('${tab.key}')"
+            class="px-3 py-2 rounded-t-lg whitespace-nowrap transition border-b-2 ${
+              isActive
+                ? "border-red-500 text-white bg-slate-800/60"
+                : "border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/30"
+            }"
+          >
+            ${tab.label}<span class="text-xs text-slate-500">${count}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function switchTab(tabKey) {
+      activeTab = tabKey;
+      currentPage = 1;
+      renderNavTabs();
+
+      if (tabKey === "overview") {
+        document.getElementById("overviewSection").classList.remove("hidden");
+        document.getElementById("detailSection").classList.add("hidden");
+        renderOverview();
+      } else {
+        document.getElementById("overviewSection").classList.add("hidden");
+        document.getElementById("detailSection").classList.remove("hidden");
+        renderDetailSheet(tabKey);
+      }
+    }
+
+    // ==========================================
+    // 5. OVERVIEW RENDERER
+    // ==========================================
+    function renderOverview() {
+      const dataTabs = SHEETS_CONFIG.filter(s => !s.isOverview);
+      const cardsContainer = document.getElementById("overviewCards");
+
+      cardsContainer.innerHTML = dataTabs.map(tab => {
+        const rows = getFilteredRows(store[tab.key] || []);
+        const numericCol = detectNumericColumns(rows)[0];
+        const sumVal = numericCol
+          ? rows.reduce((acc, r) => acc + parseNumber(r[numericCol]), 0)
+          : null;
+
+        return `
+          <div
+            onclick="switchTab('${tab.key}')"
+            class="cursor-pointer bg-slate-900 hover:bg-slate-800/80 border border-slate-800 hover:border-red-500/50 rounded-xl p-4 transition"
+          >
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-red-400">${tab.label}</span>
+              <span class="text-xs text-slate-500">↗</span>
+            </div>
+            <p class="text-2xl font-bold text-white mt-2">${rows.length.toLocaleString()}</p>
+            <p class="text-xs text-slate-400 mt-0.5">${tab.desc}</p>
+            ${sumVal !== null ? `<p class="text-[11px] text-emerald-400 mt-2 truncate">Σ ${numericCol}: ${sumVal.toLocaleString()}</p>` : ""}
+          </div>
+        `;
+      }).join("");
+
+      // Overview Bar Chart
+      const labels = dataTabs.map(t => t.label);
+      const counts = dataTabs.map(t => getFilteredRows(store[t.key] || []).length);
+
+      if (overviewBarChart) overviewBarChart.destroy();
+      overviewBarChart = new Chart(document.getElementById("overviewBarChart"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Line Items",
+            data: counts,
+            backgroundColor: "#ef4444",
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 10 } }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+
+      // Movements & Pipeline Doughnut
+      const pipelineKeys = ["m641", "m101", "me2n", "mb25", "fallout"];
+      const pipelineLabels = ["641 Issuance", "101 Receipt", "ME2N Open PO", "MB25 Reserv.", "Fallout"];
+      const pipelineData = pipelineKeys.map(k => getFilteredRows(store[k] || []).length);
+
+      if (overviewDoughnutChart) overviewDoughnutChart.destroy();
+      overviewDoughnutChart = new Chart(document.getElementById("overviewDoughnutChart"), {
+        type: "doughnut",
+        data: {
+          labels: pipelineLabels,
+          datasets: [{
+            data: pipelineData,
+            backgroundColor: ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444"],
+            borderColor: "#0f172a",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: { position: "right", labels: { color: "#cbd5e1", boxWidth: 12 } }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 6. INDIVIDUAL SHEET RENDERER
+    // ==========================================
+    function renderDetailSheet(tabKey) {
+      const tabMeta = SHEETS_CONFIG.find(s => s.key === tabKey);
+      const allRows = store[tabKey] || [];
+      const rows = getFilteredRows(allRows);
+
+      document.getElementById("tableTitle").textContent = `${tabMeta.label} — ${tabMeta.desc}`;
+
+      if (rows.length === 0) {
+        document.getElementById("detailKpis").innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 col-span-full text-center text-slate-400 text-sm">
+            No matching rows found in <strong>${tabMeta.label}</strong>.
+          </div>`;
+        document.getElementById("tableHead").innerHTML = "";
+        document.getElementById("tableBody").innerHTML = "";
+        document.getElementById("tableCount").textContent = "0 rows";
+        return;
+      }
+
+      const headers = Object.keys(rows[0]);
+      const numericCols = detectNumericColumns(rows);
+      const categoryCols = headers.filter(h => !numericCols.includes(h));
+
+      // 1. Render Auto-Detected KPI Cards
+      const kpiCards = [
+        { title: "Total Line Items", value: rows.length.toLocaleString(), sub: `Out of ${allRows.length.toLocaleString()} total rows`, color: "text-white" }
+      ];
+
+      numericCols.slice(0, 3).forEach(col => {
+        const total = rows.reduce((sum, r) => sum + parseNumber(r[col]), 0);
+        kpiCards.push({
+          title: `Total ${col}`,
+          value: total.toLocaleString(undefined, { maximumFractionDigits: 2 }),
+          sub: `Sum across ${rows.length} records`,
+          color: "text-emerald-400"
+        });
+      });
+
+      document.getElementById("detailKpis").innerHTML = kpiCards.map(k => `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5">
+          <p class="text-xs uppercase tracking-wider text-slate-400 truncate">${k.title}</p>
+          <p class="text-2xl font-bold mt-1 ${k.color}">${k.value}</p>
+          <p class="text-xs text-slate-500 mt-1">${k.sub}</p>
+        </div>
+      `).join("");
+
+      // 2. Setup Chart Controls & Render Chart
+      const groupSelect = document.getElementById("groupBySelect");
+      const metricSelect = document.getElementById("metricSelect");
+
+      const prevGroup = groupSelect.value;
+      const prevMetric = metricSelect.value;
+
+      groupSelect.innerHTML = (categoryCols.length ? categoryCols : headers)
+        .map(c => `<option value="${c}">${c}</option>`).join("");
+
+      metricSelect.innerHTML = `<option value="__COUNT__">Row Count</option>` +
+        numericCols.map(c => `<option value="${c}">Sum of ${c}</option>`).join("");
+
+      if (headers.includes(prevGroup)) groupSelect.value = prevGroup;
+      if (prevMetric === "__COUNT__" || numericCols.includes(prevMetric)) metricSelect.value = prevMetric;
+      else if (numericCols.length > 0) metricSelect.value = numericCols[0];
+
+      groupSelect.onchange = () => updateDetailChart(rows);
+      metricSelect.onchange = () => updateDetailChart(rows);
+      updateDetailChart(rows);
+
+      // 3. Render Paginated Table
+      renderTable(rows, headers);
+    }
+
+    function updateDetailChart(rows) {
+      const groupCol = document.getElementById("groupBySelect").value;
+      const metricCol = document.getElementById("metricSelect").value;
+
+      const grouped = {};
+      rows.forEach(r => {
+        const key = r[groupCol] || "(Blank)";
+        const val = metricCol === "__COUNT__" ? 1 : parseNumber(r[metricCol]);
+        grouped[key] = (grouped[key] || 0) + val;
+      });
+
+      // Top 15 groups sorted descending
+      const sortedEntries = Object.entries(grouped)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 15);
+
+      document.getElementById("chartTitle").textContent =
+        `${metricCol === "__COUNT__" ? "Record Count" : metricCol} by ${groupCol} (Top ${sortedEntries.length})`;
+
+      if (detailChartInstance) detailChartInstance.destroy();
+      detailChartInstance = new Chart(document.getElementById("detailChart"), {
+        type: "bar",
+        data: {
+          labels: sortedEntries.map(e => e[0]),
+          datasets: [{
+            label: metricCol === "__COUNT__" ? "Count" : metricCol,
+            data: sortedEntries.map(e => e[1]),
+            backgroundColor: "#ef4444",
+            borderRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#94a3b8", font: { size: 11 } }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          }
+        }
+      });
+    }
+
+    function renderTable(rows, headers) {
+      const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const start = (currentPage - 1) * rowsPerPage;
+      const pageRows = rows.slice(start, start + rowsPerPage);
+
+      document.getElementById("tableCount").textContent =
+        `Showing ${start + 1}–${Math.min(start + rowsPerPage, rows.length)} of ${rows.length.toLocaleString()} rows`;
+      document.getElementById("pageIndicator").textContent = `Page ${currentPage} of ${totalPages}`;
+      document.getElementById("prevBtn").disabled = currentPage <= 1;
+      document.getElementById("nextBtn").disabled = currentPage >= totalPages;
+
+      document.getElementById("tableHead").innerHTML =
+        `<tr>${headers.map(h => `<th class="px-4 py-3 font-semibold">${h}</th>`).join("")}</tr>`;
+
+      document.getElementById("tableBody").innerHTML = pageRows.map(row =>
+        `<tr class="hover:bg-slate-800/50 transition">
+          ${headers.map(h => `<td class="px-4 py-2.5 text-slate-300">${row[h] ?? ""}</td>`).join("")}
+        </tr>`
+      ).join("");
+    }
+
+    function prevPage() {
+      if (currentPage > 1) {
+        currentPage--;
+        renderDetailSheet(activeTab);
+      }
+    }
+
+    function nextPage() {
+      currentPage++;
+      renderDetailSheet(activeTab);
+    }
+
+    // ==========================================
+    // 7. HELPERS & SEARCH
+    // ==========================================
+    function parseNumber(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      const cleaned = String(val).replace(/[^0-9.-]+/g, "");
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function detectNumericColumns(rows) {
+      if (!rows.length) return [];
+      const headers = Object.keys(rows[0]);
+      // Exclude ID/code-like columns from summing even if numeric
+      const ignorePattern = /(id|code|matnr|material|po|number|no\.|date|year|month|gid|sloc|plant|bin|serial)/i;
+
+      return headers.filter(h => {
+        if (ignorePattern.test(h)) return false;
+        const sample = rows.slice(0, 20).map(r => r[h]).filter(v => v !== "" && v !== null && v !== undefined);
+        if (!sample.length) return false;
+        const numericCount = sample.filter(v => !isNaN(parseFloat(String(v).replace(/[^0-9.-]+/g, "")))).length;
+        return numericCount / sample.length >= 0.8;
+      });
+    }
+
+    function getFilteredRows(rows) {
+      if (!searchQuery) return rows;
+      const q = searchQuery.toLowerCase();
+      return rows.filter(row =>
+        Object.values(row).some(val => String(val).toLowerCase().includes(q))
+      );
+    }
+
+    document.getElementById("globalSearch").addEventListener("input", (e) => {
+      searchQuery = e.target.value.trim();
+      document.getElementById("clearSearchBtn").classList.toggle("hidden", !searchQuery);
+      currentPage = 1;
+      if (activeTab === "overview") renderOverview();
+      else renderDetailSheet(activeTab);
+    });
+
+    function clearSearch() {
+      document.getElementById("globalSearch").value = "";
+      searchQuery = "";
+      document.getElementById("clearSearchBtn").classList.add("hidden");
+      currentPage = 1;
+      if (activeTab === "overview") renderOverview();
+      else renderDetailSheet(activeTab);
+    }
+
+    // Initialize on load
+    loadAllSheets();
+  </script>
+</body>
+</html>
