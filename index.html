@@ -167,43 +167,41 @@
     let overviewDoughnutChart = null;
     let detailChartInstance = null;
 
+   // ==========================================
+    // 3. DATA FETCHING (Redirect-Safe + Auto Header Detection)
     // ==========================================
-    // 3. DATA FETCHING
-    // ==========================================
-    function fetchCsv(gid) {
-      const url = `${BASE_URL}?gid=${gid}&single=true&output=csv&_t=${Date.now()}`;
-      return new Promise((resolve) => {
-        Papa.parse(url, {
-          download: true,
-          header: true,
-          skipEmptyLines: true,
-          complete: (res) => resolve(res.data || []),
-          error: (err) => {
-            console.warn(`Failed loading gid=${gid}:`, err);
-            resolve([]);
-          }
-        });
-      });
-    }
+    async function fetchCsv(gid) {
+      // Do NOT add extra query params like &_t= to Google /pub URLs or Google breaks the CSV redirect
+      const url = `${BASE_URL}?gid=${gid}&single=true&output=csv`;
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const csvText = await response.text();
 
-    async function loadAllSheets() {
-      document.getElementById("syncStatus").textContent = "Syncing all 10 tabs...";
-      document.getElementById("loadingBanner").classList.remove("hidden");
+        // Parse without header first so we can find where the real table headers start
+        const rawParsed = Papa.parse(csvText, { skipEmptyLines: true });
+        const rows = rawParsed.data || [];
+        if (rows.length < 2) return [];
 
-      const dataTabs = SHEETS_CONFIG.filter(s => !s.isOverview);
-      const results = await Promise.all(dataTabs.map(s => fetchCsv(s.gid)));
+        // Find the first row that has at least 3 non-empty cells (skips SAP export title banners)
+        let headerRowIdx = rows.findIndex(r => r.filter(cell => String(cell).trim() !== "").length >= 3);
+        if (headerRowIdx === -1) headerRowIdx = 0;
 
-      dataTabs.forEach((tab, idx) => {
-        // Clean trailing whitespace in headers/values
-        store[tab.key] = results[idx].map(row => {
-          const cleanRow = {};
-          Object.keys(row).forEach(k => {
-            const cleanKey = k.trim();
-            if (cleanKey) cleanRow[cleanKey] = typeof row[k] === "string" ? row[k].trim() : row[k];
+        const headers = rows[headerRowIdx].map((h, i) => String(h).trim() || `Column_${i + 1}`);
+        const dataRows = rows.slice(headerRowIdx + 1);
+
+        return dataRows.map(r => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            obj[h] = r[i] !== undefined ? String(r[i]).trim() : "";
           });
-          return cleanRow;
+          return obj;
         });
-      });
+      } catch (err) {
+        console.error(`Error loading gid=${gid}:`, err);
+        return [];
+      }
+    }
 
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       document.getElementById("syncStatus").textContent = `Live synced • Last updated ${now}`;
