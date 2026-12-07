@@ -533,7 +533,7 @@
 
       const catCol  = findColumn(combined, [/material.*category/i, /category/i, /matl.*group/i, /group/i]);
       const typeCol = findColumn(combined, [/mat.*type/i, /material.*type/i, /\btype\b/i, /mtart/i]);
-      const nameCol = findColumn(combined, [/s4_desc/i, /\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
+      const nameCol = findColumn(combined, [/s4_desc/i, /description/i, /material.*desc/i, /maktx/i, /material.*name/i]);
       const slocCol = findColumn([...mb52Rows, ...m641Rows, ...refRows], [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
 
       fillSelect("filterCategory", combined, catCol);
