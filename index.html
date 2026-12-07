@@ -350,74 +350,117 @@
     let stockBarChart = null;
     let trendLineChart = null;
 
+// ==========================================
+    // 3. CORS-PROOF JSONP LOADER (HANDLES MULTI-TABLE SHEETS LIKE REF)
     // ==========================================
-    // 3. LIVE UNCACHED LOADER (HANDLES OFFSET COLUMNS LIKE REF N-Q)
-    // ==========================================
-    function parseCleanCsvTable(csvText) {
-      const parsed = Papa.parse(csvText, { skipEmptyLines: false });
-      const rawRows = parsed.data || [];
-      if (rawRows.length < 2) return [];
+    function loadSingleSheet(gid) {
+      return new Promise((resolve) => {
+        const cbName = `gviz_cb_${gid}_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const script = document.createElement("script");
+        let finished = false;
 
-      // Find the header row (first row with at least 2 non-empty cells)
-      const headerIdx = rawRows.findIndex(r => r.filter(cell => String(cell).trim() !== "").length >= 2);
-      if (headerIdx === -1) return [];
+        const cleanup = () => {
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
 
-      const rawHeaders = rawRows[headerIdx];
+        const timer = setTimeout(() => {
+          if (!finished) {
+            finished = true;
+            cleanup();
+            resolve([]);
+          }
+        }, 12000);
 
-      // Detect which columns actually contain headers or data (skips empty cols A-M in REF)
-      const activeColIndexes = [];
-      rawHeaders.forEach((h, idx) => {
-        const hasHeader = String(h).trim() !== "";
-        const hasDataBelow = rawRows.slice(headerIdx + 1, headerIdx + 25)
-          .some(r => String(r[idx] || "").trim() !== "");
-        if (hasHeader || hasDataBelow) activeColIndexes.push(idx);
+        window[cbName] = (res) => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          cleanup();
+
+          try {
+            if (!res || res.status === "error" || !res.table || !res.table.rows) {
+              resolve([]);
+              return;
+            }
+
+            const cols = res.table.cols || [];
+            const rawRows = res.table.rows || [];
+            if (!rawRows.length) return resolve([]);
+
+            // Convert gviz table into a clean 2D grid (header labels + data rows)
+            const grid = [];
+            const labelRow = cols.map(c => (c.label || "").trim());
+            if (labelRow.some(l => l !== "")) {
+              grid.push(labelRow);
+            }
+
+            rawRows.forEach(r => {
+              const cells = r.c || [];
+              const rowArr = cols.map((_, idx) => {
+                const cell = cells[idx];
+                if (!cell) return "";
+                const val = (cell.f !== undefined && cell.f !== null) ? cell.f : cell.v;
+                return val !== null && val !== undefined ? String(val).trim() : "";
+              });
+              grid.push(rowArr);
+            });
+
+            if (grid.length < 2) return resolve([]);
+
+            // Find the first row with at least 2 non-empty cells as the header row
+            const headerIdx = grid.findIndex(r => r.filter(c => c !== "").length >= 2);
+            if (headerIdx === -1) return resolve([]);
+
+            const rawHeaders = grid[headerIdx];
+
+            // Keep all columns that have either a header or data (keeps A-G and N-Q, skips empty H-M)
+            const activeColIndexes = [];
+            rawHeaders.forEach((h, idx) => {
+              const hasHeader = h !== "";
+              const hasData = grid.slice(headerIdx + 1, headerIdx + 30).some(r => (r[idx] || "") !== "");
+              if (hasHeader || hasData) activeColIndexes.push(idx);
+            });
+
+            const headers = activeColIndexes.map((colIdx, i) =>
+              rawHeaders[colIdx] || `Col_${i + 1}`
+            );
+
+            const cleanRows = [];
+            for (let r = headerIdx + 1; r < grid.length; r++) {
+              const rowArr = grid[r];
+              const obj = {};
+              let hasValue = false;
+
+              activeColIndexes.forEach((colIdx, i) => {
+                const val = rowArr[colIdx] || "";
+                if (val !== "") hasValue = true;
+                obj[headers[i]] = val;
+              });
+
+              if (hasValue) cleanRows.push(obj);
+            }
+
+            resolve(cleanRows);
+          } catch (err) {
+            console.error(`Parse error gid=${gid}:`, err);
+            resolve([]);
+          }
+        };
+
+        script.onerror = () => {
+          if (!finished) {
+            finished = true;
+            clearTimeout(timer);
+            cleanup();
+            resolve([]);
+          }
+        };
+
+        // Unique cbName + tq=select * forces fresh uncached evaluation on every Sync
+        script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?gid=${gid}&tq=${encodeURIComponent("select *")}&tqx=out:json;responseHandler:${cbName}`;
+        document.body.appendChild(script);
       });
-
-      const headers = activeColIndexes.map((colIdx, i) =>
-        String(rawHeaders[colIdx] || "").trim() || `Col_${i + 1}`
-      );
-
-      const cleanRows = [];
-      for (let r = headerIdx + 1; r < rawRows.length; r++) {
-        const rowArr = rawRows[r];
-        const obj = {};
-        let hasValue = false;
-
-        activeColIndexes.forEach((colIdx, i) => {
-          const val = rowArr[colIdx] !== undefined ? String(rowArr[colIdx]).trim() : "";
-          if (val !== "") hasValue = true;
-          obj[headers[i]] = val;
-        });
-
-        if (hasValue) cleanRows.push(obj);
-      }
-
-      return cleanRows;
-    }
-
-    async function loadSingleSheet(gid) {
-      // Cache-busting timestamp + cache: 'no-store' forces fresh fetch on every Sync click
-      const cacheBuster = Date.now();
-      const exportUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&gid=${gid}&cb=${cacheBuster}`;
-
-      try {
-        const res = await fetch(exportUrl, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const csvText = await res.text();
-        return parseCleanCsvTable(csvText);
-      } catch (err) {
-        // Fallback to GViz CSV endpoint if /export is rate-limited
-        try {
-          const gvizCsvUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&cb=${cacheBuster}`;
-          const res2 = await fetch(gvizCsvUrl, { cache: "no-store" });
-          if (!res2.ok) return [];
-          const csvText2 = await res2.text();
-          return parseCleanCsvTable(csvText2);
-        } catch (e2) {
-          console.error(`Failed loading gid=${gid}:`, e2);
-          return [];
-        }
-      }
     }
 
     async function loadAllSheets() {
