@@ -6,6 +6,13 @@
   <title>PLDT Material Inventory Report - Laguna</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+  <!-- Google Fonts: Montserrat (Titles) & Poppins (Sub-text / Body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+
   <style>
     :root {
       --pldt-red: #cf3a43;
@@ -13,10 +20,18 @@
       --pldt-red-light: #df535b;
       --canvas-bg: #f3f3f4;
     }
+
+    /* Poppins for all sub-text, labels, inputs, and tables */
     body {
       background-color: var(--canvas-bg);
-      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      font-family: 'Poppins', sans-serif;
     }
+
+    /* Montserrat for all titles, headings, KPI numbers, and buttons */
+    h1, h2, h3, .font-title, .area-btn, .kpi-value {
+      font-family: 'Montserrat', sans-serif;
+    }
+
     .kpi-card {
       background: linear-gradient(180deg, #dc4c55 0%, #c93740 100%);
       box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
@@ -49,12 +64,12 @@
       background-color: #d6454e;
       border: 1px solid #f08b91;
       color: #ffffff;
+      font-family: 'Poppins', sans-serif;
     }
     .slicer-select option {
       background-color: #ffffff;
       color: #1f2937;
     }
-    /* Custom scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-track { background: #e5e7eb; }
     ::-webkit-scrollbar-thumb { background: #cf3a43; border-radius: 4px; }
@@ -66,36 +81,36 @@
   <header class="bg-white border-b border-slate-300 shadow-sm sticky top-0 z-30">
     <div class="flex flex-col lg:flex-row lg:items-stretch justify-between">
       
-      <!-- Left Branding: PLDT Logo + Title -->
+      <!-- Left Branding: Official PLDT Logo Image + Montserrat Title -->
       <div class="flex items-center justify-between px-4 py-2.5 lg:w-[41%] bg-white">
         <div class="flex items-center gap-3">
-          <!-- PLDT Triangle Emblem SVG -->
-          <svg class="w-9 h-9 shrink-0" viewBox="0 0 100 90" fill="none">
-            <path d="M50 6 L92 80 L50 62 Z" fill="#cf3a43"/>
-            <path d="M50 6 L8 80 L50 62 Z" fill="#e04851"/>
-            <path d="M8 80 L92 80 L50 62 Z" fill="#a8242c"/>
-            <circle cx="50" cy="48" r="9" fill="#ffffff"/>
-          </svg>
-          <div class="flex items-center gap-2.5">
-            <span class="text-2xl font-extrabold tracking-tight text-[#cf3a43]">PLDT</span>
-            <div class="h-7 w-[1.5px] bg-slate-300"></div>
-            <div class="leading-tight">
-              <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-wide uppercase">
-                Material Inventory Report
-              </h1>
-              <p class="text-xs sm:text-sm font-bold text-slate-800 tracking-wider uppercase">
-                Laguna
-              </p>
-            </div>
+          <img
+            src="pldt-logo.png"
+            alt="PLDT Logo"
+            class="h-10 sm:h-11 w-auto object-contain shrink-0"
+            onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');"
+          />
+          <!-- Fallback badge if pldt-logo.png is not uploaded yet -->
+          <span id="logoFallback" class="hidden text-2xl font-black text-[#cf3a43] font-title">PLDT</span>
+
+          <div class="h-8 w-[1.5px] bg-slate-300"></div>
+
+          <div class="leading-tight">
+            <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-wide uppercase">
+              Material Inventory Report
+            </h1>
+            <p class="text-xs sm:text-sm font-semibold text-slate-700 tracking-wider uppercase">
+              Laguna
+            </p>
           </div>
         </div>
 
         <!-- Sync Indicator & Refresh -->
         <div class="flex items-center gap-2">
-          <span id="syncBadge" class="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+          <span id="syncBadge" class="hidden sm:inline-block text-[11px] font-medium px-2.5 py-1 rounded bg-slate-100 text-slate-600 border border-slate-200">
             Syncing...
           </span>
-          <button onclick="loadAllSheets()" title="Refresh Google Sheets Data" class="p-1.5 rounded bg-slate-100 hover:bg-red-50 text-[#cf3a43] border border-slate-200 transition text-xs font-bold">
+          <button onclick="loadAllSheets()" title="Refresh Google Sheets Data" class="font-title p-1.5 px-2.5 rounded bg-slate-100 hover:bg-red-50 text-[#cf3a43] border border-slate-200 transition text-xs font-bold">
             ↻ Sync
           </button>
         </div>
@@ -104,7 +119,7 @@
       <!-- Right Red AREA Selector Bar (AREA 1 - AREA 7) -->
       <div class="lg:w-[59%] bg-[#cf3a43] px-3 py-1.5 flex flex-col justify-center">
         <div class="flex items-center justify-between mb-1">
-          <span class="text-[10px] font-extrabold tracking-widest text-white uppercase mx-auto">AREA</span>
+          <span class="font-title text-[10px] font-extrabold tracking-widest text-white uppercase mx-auto">AREA</span>
           <button onclick="selectArea('ALL')" id="clearAreaBtn" class="hidden text-[10px] bg-white/20 hover:bg-white/30 text-white px-2 py-0.5 rounded font-semibold">
             Show All Areas
           </button>
@@ -131,7 +146,7 @@
       
       <!-- Date Slicer -->
       <div class="space-y-1.5">
-        <label class="block text-xs font-bold tracking-wide">Date</label>
+        <label class="font-title block text-xs font-bold tracking-wide">Date</label>
         <div class="grid grid-cols-2 gap-1.5">
           <input type="date" id="dateStart" value="2026-01-01" class="slicer-select text-[11px] rounded px-1.5 py-1.5 w-full focus:outline-none" />
           <input type="date" id="dateEnd" value="2026-12-31" class="slicer-select text-[11px] rounded px-1.5 py-1.5 w-full focus:outline-none" />
@@ -145,46 +160,46 @@
 
       <!-- MATERIAL CATEGORY -->
       <div class="space-y-1">
-        <label class="block text-[11px] font-extrabold uppercase tracking-wider">Material Category</label>
-        <select id="filterCategory" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-semibold focus:outline-none">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Material Category</label>
+        <select id="filterCategory" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
           <option value="ALL">All</option>
         </select>
       </div>
 
       <!-- MATERIAL TYPE -->
       <div class="space-y-1">
-        <label class="block text-[11px] font-extrabold uppercase tracking-wider">Material Type</label>
-        <select id="filterType" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-semibold focus:outline-none">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Material Type</label>
+        <select id="filterType" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
           <option value="ALL">All</option>
         </select>
       </div>
 
       <!-- NAME -->
       <div class="space-y-1">
-        <label class="block text-[11px] font-extrabold uppercase tracking-wider">Name</label>
-        <select id="filterName" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-semibold focus:outline-none">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Name</label>
+        <select id="filterName" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
           <option value="ALL">All</option>
         </select>
       </div>
 
       <!-- STORAGE LOCATION -->
       <div class="space-y-1">
-        <label class="block text-[11px] font-extrabold uppercase tracking-wider">Storage Location</label>
-        <select id="filterSloc" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-semibold focus:outline-none">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Storage Location</label>
+        <select id="filterSloc" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
           <option value="ALL">All</option>
         </select>
       </div>
 
       <!-- Reset Filters Button -->
       <div class="pt-2 border-t border-white/20">
-        <button onclick="resetFilters()" class="w-full py-1.5 px-3 bg-white text-[#cf3a43] hover:bg-slate-100 font-bold text-xs rounded shadow-sm transition">
+        <button onclick="resetFilters()" class="font-title w-full py-1.5 px-3 bg-white text-[#cf3a43] hover:bg-slate-100 font-bold text-xs rounded shadow-sm transition">
           Reset All Filters
         </button>
       </div>
 
       <!-- Connected Sheet Status Mini-List -->
       <div class="pt-2 border-t border-white/20 space-y-1">
-        <p class="text-[10px] font-extrabold uppercase tracking-wider text-white/80">Connected SAP Tabs</p>
+        <p class="font-title text-[10px] font-bold uppercase tracking-wider text-white/85">Connected SAP Tabs</p>
         <div id="sheetStatusList" class="text-[11px] space-y-0.5 text-white/90">
           <p>Loading sheets...</p>
         </div>
@@ -195,7 +210,7 @@
     <!-- RIGHT MAIN DASHBOARD CANVAS -->
     <main class="flex-1 p-4 sm:p-6 space-y-6 overflow-x-hidden">
 
-      <!-- TOP 5 KPI CARDS (Exact Match to Mockup) -->
+      <!-- TOP 5 KPI CARDS -->
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         
         <!-- 1. BASE STOCK -->
@@ -204,8 +219,8 @@
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Base Stock</h2>
           </div>
           <div class="py-5 px-3">
-            <p id="kpiBaseStock" class="text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
-            <p id="subBaseStock" class="text-[10px] text-white/80 mt-1">MB52 Unrestricted</p>
+            <p id="kpiBaseStock" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subBaseStock" class="text-[11px] text-white/85 mt-1 font-normal">MB52 Unrestricted</p>
           </div>
         </div>
 
@@ -215,8 +230,8 @@
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Threshold</h2>
           </div>
           <div class="py-5 px-3">
-            <p id="kpiThreshold" class="text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
-            <p id="subThreshold" class="text-[10px] text-white/80 mt-1">REF / MRP Min Level</p>
+            <p id="kpiThreshold" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subThreshold" class="text-[11px] text-white/85 mt-1 font-normal">REF / MRP Min Level</p>
           </div>
         </div>
 
@@ -226,8 +241,8 @@
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Consumed</h2>
           </div>
           <div class="py-5 px-3">
-            <p id="kpiConsumed" class="text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
-            <p id="subConsumed" class="text-[10px] text-white/80 mt-1">641 Issuance Qty</p>
+            <p id="kpiConsumed" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subConsumed" class="text-[11px] text-white/85 mt-1 font-normal">641 Issuance Qty</p>
           </div>
         </div>
 
@@ -237,8 +252,8 @@
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Replenishment</h2>
           </div>
           <div class="py-5 px-3">
-            <p id="kpiReplenishment" class="text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
-            <p id="subReplenishment" class="text-[10px] text-white/80 mt-1">101 Receipt / Open PO</p>
+            <p id="kpiReplenishment" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subReplenishment" class="text-[11px] text-white/85 mt-1 font-normal">101 Receipt / Open PO</p>
           </div>
         </div>
 
@@ -248,8 +263,8 @@
             <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Cost</h2>
           </div>
           <div class="py-5 px-3">
-            <p id="kpiCost" class="text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
-            <p id="subCost" class="text-[10px] text-white/80 mt-1">Total Valuation (PHP)</p>
+            <p id="kpiCost" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subCost" class="text-[11px] text-white/85 mt-1 font-normal">Total Valuation (PHP)</p>
           </div>
         </div>
 
@@ -258,11 +273,9 @@
       <!-- MIDDLE CHARTS SECTION -->
       <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Stock vs. Threshold & Consumption by Material</h3>
-              <p class="text-[11px] text-slate-400">Top materials comparing MB52 Stock, Threshold & 641 Consumed</p>
-            </div>
+          <div class="mb-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Stock vs. Threshold & Consumption by Material</h3>
+            <p class="text-[11px] text-slate-500">Top materials comparing MB52 Stock, Threshold & 641 Consumed</p>
           </div>
           <div class="h-64">
             <canvas id="stockBarChart"></canvas>
@@ -270,11 +283,9 @@
         </div>
 
         <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Monthly Consumption & Replenishment Trend</h3>
-              <p class="text-[11px] text-slate-400">Movement volume from TREND / 641 / 101 logs</p>
-            </div>
+          <div class="mb-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Monthly Consumption & Replenishment Trend</h3>
+            <p class="text-[11px] text-slate-500">Movement volume from TREND / 641 / 101 logs</p>
           </div>
           <div class="h-64">
             <canvas id="trendLineChart"></canvas>
@@ -286,9 +297,7 @@
       <section class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <!-- Tab Selector Pills -->
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="tableTabs">
-            <!-- Injected dynamically -->
-          </div>
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="tableTabs"></div>
 
           <!-- Search Input -->
           <div class="flex items-center gap-2">
@@ -298,13 +307,13 @@
               placeholder="Search material, code, PO..."
               class="border border-slate-300 rounded px-2.5 py-1 text-xs w-48 sm:w-56 focus:outline-none focus:border-[#cf3a43]"
             />
-            <span id="rowCountBadge" class="text-[11px] font-semibold text-slate-500 whitespace-nowrap">0 rows</span>
+            <span id="rowCountBadge" class="text-[11px] font-medium text-slate-500 whitespace-nowrap">0 rows</span>
           </div>
         </div>
 
         <div class="overflow-x-auto max-h-[420px]">
           <table class="w-full text-left text-xs whitespace-nowrap">
-            <thead id="dataTableHead" class="bg-[#cf3a43] text-white uppercase tracking-wider sticky top-0"></thead>
+            <thead id="dataTableHead" class="font-title bg-[#cf3a43] text-white uppercase tracking-wider sticky top-0"></thead>
             <tbody id="dataTableBody" class="divide-y divide-slate-200"></tbody>
           </table>
         </div>
@@ -318,6 +327,7 @@
     // 1. GOOGLE SHEETS CONFIGURATION
     // ==========================================
     const SPREADSHEET_ID = "1bHryYaBkap9XdvOZSkDCbIrjmWcNJdI5EtzHz_MBgp0";
+    const PUBLISHED_BASE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTWC5zSC9tOJIxLhmKLQzcgtMke7hMEkKgAgB0TXTC0RiuCoumJOoHbDKg_08X9clsHMPkt2UlsFzIu/pub";
 
     const SHEETS = [
       { key: "mb52",    label: "MB52",    gid: "1980046755" },
@@ -342,7 +352,7 @@
     let trendLineChart = null;
 
     // ==========================================
-    // 3. GVIZ JSONP LOADER (CORS-SAFE)
+    // 3. DUAL-FALLBACK LOADER (GViz JSONP -> Published CSV)
     // ==========================================
     function fetchSheetGviz(gid) {
       return new Promise((resolve) => {
@@ -356,12 +366,8 @@
         };
 
         const timer = setTimeout(() => {
-          if (!done) {
-            done = true;
-            cleanup();
-            resolve([]);
-          }
-        }, 12000);
+          if (!done) { done = true; cleanup(); resolve(null); }
+        }, 8000);
 
         window[cbName] = (res) => {
           if (done) return;
@@ -370,10 +376,7 @@
           cleanup();
 
           try {
-            if (!res || res.status === "error" || !res.table || !res.table.rows) {
-              resolve([]);
-              return;
-            }
+            if (!res || res.status === "error" || !res.table || !res.table.rows) return resolve(null);
             const cols = res.table.cols || [];
             const rawRows = res.table.rows || [];
             if (!rawRows.length) return resolve([]);
@@ -411,40 +414,60 @@
             }
             resolve(rows);
           } catch (e) {
-            resolve([]);
+            resolve(null);
           }
         };
 
         script.onerror = () => {
-          if (!done) {
-            done = true;
-            clearTimeout(timer);
-            cleanup();
-            resolve([]);
-          }
+          if (!done) { done = true; clearTimeout(timer); cleanup(); resolve(null); }
         };
 
-        script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?gid=${gid}&tqx=out:json;responseHandler:${cbName}`;
+        script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?gid=${gid}&headers=1&tqx=out:json;responseHandler:${cbName}`;
         document.body.appendChild(script);
       });
     }
 
+    async function fetchSheetCsvFallback(gid) {
+      try {
+        const res = await fetch(`${PUBLISHED_BASE}?gid=${gid}&single=true&output=csv`);
+        if (!res.ok) return [];
+        const text = await res.text();
+        const parsed = Papa.parse(text, { skipEmptyLines: true });
+        const rows = parsed.data || [];
+        if (rows.length < 2) return [];
+        const hIdx = Math.max(0, rows.findIndex(r => r.filter(c => String(c).trim() !== "").length >= 2));
+        const headers = rows[hIdx].map((h, i) => String(h).trim() || `Col_${i + 1}`);
+        return rows.slice(hIdx + 1).map(r => {
+          const obj = {};
+          headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? String(r[i]).trim() : ""; });
+          return obj;
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function loadSingleSheet(gid) {
+      const gvizResult = await fetchSheetGviz(gid);
+      if (gvizResult !== null) return gvizResult;
+      return await fetchSheetCsvFallback(gid);
+    }
+
     async function loadAllSheets() {
       document.getElementById("syncBadge").textContent = "Syncing...";
-      const results = await Promise.all(SHEETS.map(s => fetchSheetGviz(s.gid)));
+      const results = await Promise.all(SHEETS.map(s => loadSingleSheet(s.gid)));
 
       SHEETS.forEach((s, idx) => {
-        store[s.key] = results[idx];
+        store[s.key] = results[idx] || [];
       });
 
       const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       document.getElementById("syncBadge").textContent = `Synced ${now}`;
 
-      // Update sidebar mini-list
       document.getElementById("sheetStatusList").innerHTML = SHEETS.map(s => `
         <div class="flex justify-between">
           <span>${s.label}</span>
-          <span class="font-bold">${(store[s.key] || []).length}</span>
+          <span class="font-semibold">${(store[s.key] || []).length}</span>
         </div>
       `).join("");
 
@@ -485,7 +508,6 @@
     }
 
     function populateSlicers() {
-      // Gather unique values across MB52, REF, and 641 for the 4 left slicers
       const combined = [...(store.mb52 || []), ...(store.ref || []), ...(store.m641 || [])];
 
       const catCol  = findColumn(combined, [/category/i, /matl.*group/i, /group/i]);
@@ -563,14 +585,14 @@
       const me2nRows = applyRowFilters(store.me2n || []);
       const trendRows= applyRowFilters(store.trend || []);
 
-      // 1. BASE STOCK (from MB52)
+      // 1. BASE STOCK
       const stockQtyCol = findColumn(mb52Rows, [/unrestricted/i, /base.*stock/i, /stock/i, /qty/i, /quantity/i, /labst/i]);
       const baseStockTotal = stockQtyCol
         ? mb52Rows.reduce((s, r) => s + parseNum(r[stockQtyCol]), 0)
         : mb52Rows.length;
       document.getElementById("kpiBaseStock").textContent = Math.round(baseStockTotal).toLocaleString();
 
-      // 2. THRESHOLD (from REF or MRP or MB52)
+      // 2. THRESHOLD
       const threshSource = refRows.length ? refRows : (mrpRows.length ? mrpRows : mb52Rows);
       const threshCol = findColumn(threshSource, [/threshold/i, /reorder/i, /safety/i, /min/i, /target/i, /qty/i]);
       const thresholdTotal = threshCol
@@ -578,14 +600,14 @@
         : 0;
       document.getElementById("kpiThreshold").textContent = Math.round(thresholdTotal).toLocaleString();
 
-      // 3. CONSUMED (from 641)
+      // 3. CONSUMED
       const consCol = findColumn(m641Rows, [/consumed/i, /qty/i, /quantity/i, /menge/i, /issue/i, /total/i]);
       const consumedTotal = consCol
         ? m641Rows.reduce((s, r) => s + parseNum(r[consCol]), 0)
         : m641Rows.length;
       document.getElementById("kpiConsumed").textContent = Math.round(consumedTotal).toLocaleString();
 
-      // 4. REPLENISHMENT (from 101 or ME2N/PO)
+      // 4. REPLENISHMENT
       const repSource = m101Rows.length ? m101Rows : (me2nRows.length ? me2nRows : poRows);
       const repCol = findColumn(repSource, [/replenish/i, /receipt/i, /qty/i, /quantity/i, /menge/i, /open/i]);
       const repTotal = repCol
@@ -593,7 +615,7 @@
         : repSource.length;
       document.getElementById("kpiReplenishment").textContent = formatCompact(repTotal);
 
-      // 5. COST (Valuation from MB52, PO, or 641)
+      // 5. COST
       const costSource = findColumn(mb52Rows, [/value/i, /cost/i, /amount/i, /price/i, /salk3/i, /netpr/i]) ? mb52Rows : (poRows.length ? poRows : m641Rows);
       const costCol = findColumn(costSource, [/total.*cost/i, /value/i, /cost/i, /amount/i, /price/i, /salk3/i, /netpr/i]);
       const costTotal = costCol
@@ -601,13 +623,13 @@
         : 0;
       document.getElementById("kpiCost").textContent = formatPhp(costTotal);
 
-      // Render Charts & Active Table
       renderCharts(mb52Rows, m641Rows, m101Rows, trendRows);
       renderActiveTable();
     }
 
     function renderCharts(mb52Rows, m641Rows, m101Rows, trendRows) {
-      // Bar Chart: Top Materials by Stock vs Consumed
+      Chart.defaults.font.family = "'Poppins', sans-serif";
+
       const matCol = findColumn(mb52Rows, [/\bname\b/i, /description/i, /maktx/i, /material/i]);
       const qtyCol = findColumn(mb52Rows, [/unrestricted/i, /base.*stock/i, /stock/i, /qty/i, /quantity/i]);
 
@@ -643,7 +665,6 @@
         }
       });
 
-      // Line Chart: Trend from TREND tab (or 641 dates)
       const trendSource = trendRows.length ? trendRows : m641Rows;
       const periodCol = findColumn(trendSource, [/month/i, /date/i, /week/i, /period/i, /posting/i]);
       const valCol = findColumn(trendSource, [/consumed/i, /qty/i, /quantity/i, /total/i, /count/i]);
@@ -695,7 +716,7 @@
         return `
           <button
             onclick="switchTableTab('${s.key}')"
-            class="px-3 py-1.5 rounded text-xs font-bold transition whitespace-nowrap ${
+            class="font-title px-3 py-1.5 rounded text-xs font-bold transition whitespace-nowrap ${
               active
                 ? "bg-[#cf3a43] text-white shadow-sm"
                 : "bg-white text-slate-600 hover:bg-red-50 border border-slate-200"
