@@ -21,13 +21,11 @@
       --canvas-bg: #f3f3f4;
     }
 
-    /* Poppins for all sub-text, labels, inputs, and tables */
     body {
       background-color: var(--canvas-bg);
       font-family: 'Poppins', sans-serif;
     }
 
-    /* Montserrat for all titles, headings, KPI numbers, and buttons */
     h1, h2, h3, .font-title, .area-btn, .kpi-value {
       font-family: 'Montserrat', sans-serif;
     }
@@ -81,16 +79,15 @@
   <header class="bg-white border-b border-slate-300 shadow-sm sticky top-0 z-30">
     <div class="flex flex-col lg:flex-row lg:items-stretch justify-between">
       
-      <!-- Left Branding: Official PLDT Logo Image + Montserrat Title -->
+      <!-- Left Branding: Official PLDT Logo + Montserrat Title -->
       <div class="flex items-center justify-between px-4 py-2.5 lg:w-[41%] bg-white">
         <div class="flex items-center gap-3">
-        <img
+          <img
             src="PLDT-Logo.wine.png"
             alt="PLDT Logo"
             class="h-14 sm:h-16 w-auto object-contain shrink-0 -my-2"
             onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');"
           />
-          <!-- Fallback badge if pldt-logo.png is not uploaded yet -->
           <span id="logoFallback" class="hidden text-2xl font-black text-[#cf3a43] font-title">PLDT</span>
 
           <div class="h-8 w-[1.5px] bg-slate-300"></div>
@@ -110,8 +107,13 @@
           <span id="syncBadge" class="hidden sm:inline-block text-[11px] font-medium px-2.5 py-1 rounded bg-slate-100 text-slate-600 border border-slate-200">
             Syncing...
           </span>
-          <button onclick="loadAllSheets()" title="Refresh Google Sheets Data" class="font-title p-1.5 px-2.5 rounded bg-slate-100 hover:bg-red-50 text-[#cf3a43] border border-slate-200 transition text-xs font-bold">
-            ↻ Sync
+          <button
+            id="syncBtn"
+            onclick="loadAllSheets()"
+            title="Pull Latest Changes from Google Sheets"
+            class="font-title p-1.5 px-2.5 rounded bg-slate-100 hover:bg-red-50 active:bg-red-100 text-[#cf3a43] border border-slate-200 transition text-xs font-bold flex items-center gap-1"
+          >
+            <span id="syncIcon">↻</span> Sync
           </button>
         </div>
       </div>
@@ -296,10 +298,8 @@
       <!-- BOTTOM DATA TABLE & TAB INSPECTOR -->
       <section class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <!-- Tab Selector Pills -->
           <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="tableTabs"></div>
 
-          <!-- Search Input -->
           <div class="flex items-center gap-2">
             <input
               type="text"
@@ -327,7 +327,6 @@
     // 1. GOOGLE SHEETS CONFIGURATION
     // ==========================================
     const SPREADSHEET_ID = "1bHryYaBkap9XdvOZSkDCbIrjmWcNJdI5EtzHz_MBgp0";
-    const PUBLISHED_BASE = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTWC5zSC9tOJIxLhmKLQzcgtMke7hMEkKgAgB0TXTC0RiuCoumJOoHbDKg_08X9clsHMPkt2UlsFzIu/pub";
 
     const SHEETS = [
       { key: "mb52",    label: "MB52",    gid: "1980046755" },
@@ -352,117 +351,92 @@
     let trendLineChart = null;
 
     // ==========================================
-    // 3. DUAL-FALLBACK LOADER (GViz JSONP -> Published CSV)
+    // 3. LIVE UNCACHED LOADER (HANDLES OFFSET COLUMNS LIKE REF N-Q)
     // ==========================================
-    function fetchSheetGviz(gid) {
-      return new Promise((resolve) => {
-        const cbName = `gviz_${gid}_${Math.floor(Math.random() * 1000000)}`;
-        const script = document.createElement("script");
-        let done = false;
+    function parseCleanCsvTable(csvText) {
+      const parsed = Papa.parse(csvText, { skipEmptyLines: false });
+      const rawRows = parsed.data || [];
+      if (rawRows.length < 2) return [];
 
-        const cleanup = () => {
-          delete window[cbName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-        };
+      // Find the header row (first row with at least 2 non-empty cells)
+      const headerIdx = rawRows.findIndex(r => r.filter(cell => String(cell).trim() !== "").length >= 2);
+      if (headerIdx === -1) return [];
 
-        const timer = setTimeout(() => {
-          if (!done) { done = true; cleanup(); resolve(null); }
-        }, 8000);
+      const rawHeaders = rawRows[headerIdx];
 
-        window[cbName] = (res) => {
-          if (done) return;
-          done = true;
-          clearTimeout(timer);
-          cleanup();
-
-          try {
-            if (!res || res.status === "error" || !res.table || !res.table.rows) return resolve(null);
-            const cols = res.table.cols || [];
-            const rawRows = res.table.rows || [];
-            if (!rawRows.length) return resolve([]);
-
-            const hasLabels = cols.some(c => c.label && c.label.trim() !== "");
-            let headers = [];
-            let startRow = 0;
-
-            if (hasLabels) {
-              headers = cols.map((c, i) => (c.label || "").trim() || `Col_${i + 1}`);
-            } else {
-              const hIdx = rawRows.findIndex(r =>
-                (r.c || []).filter(cell => cell && cell.v !== null && String(cell.v).trim() !== "").length >= 2
-              );
-              const target = hIdx >= 0 ? hIdx : 0;
-              headers = (rawRows[target].c || []).map((cell, i) =>
-                cell && cell.v !== null && String(cell.v).trim() !== "" ? String(cell.v).trim() : `Col_${i + 1}`
-              );
-              startRow = target + 1;
-            }
-
-            const rows = [];
-            for (let i = startRow; i < rawRows.length; i++) {
-              const cells = rawRows[i].c || [];
-              const obj = {};
-              let nonEmpty = false;
-              headers.forEach((h, idx) => {
-                const cell = cells[idx];
-                const val = cell ? (cell.f !== undefined && cell.f !== null ? cell.f : cell.v) : "";
-                const str = val !== null && val !== undefined ? String(val).trim() : "";
-                if (str !== "") nonEmpty = true;
-                obj[h] = str;
-              });
-              if (nonEmpty) rows.push(obj);
-            }
-            resolve(rows);
-          } catch (e) {
-            resolve(null);
-          }
-        };
-
-        script.onerror = () => {
-          if (!done) { done = true; clearTimeout(timer); cleanup(); resolve(null); }
-        };
-
-        script.src = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?gid=${gid}&headers=1&tqx=out:json;responseHandler:${cbName}`;
-        document.body.appendChild(script);
+      // Detect which columns actually contain headers or data (skips empty cols A-M in REF)
+      const activeColIndexes = [];
+      rawHeaders.forEach((h, idx) => {
+        const hasHeader = String(h).trim() !== "";
+        const hasDataBelow = rawRows.slice(headerIdx + 1, headerIdx + 25)
+          .some(r => String(r[idx] || "").trim() !== "");
+        if (hasHeader || hasDataBelow) activeColIndexes.push(idx);
       });
-    }
 
-    async function fetchSheetCsvFallback(gid) {
-      try {
-        const res = await fetch(`${PUBLISHED_BASE}?gid=${gid}&single=true&output=csv`);
-        if (!res.ok) return [];
-        const text = await res.text();
-        const parsed = Papa.parse(text, { skipEmptyLines: true });
-        const rows = parsed.data || [];
-        if (rows.length < 2) return [];
-        const hIdx = Math.max(0, rows.findIndex(r => r.filter(c => String(c).trim() !== "").length >= 2));
-        const headers = rows[hIdx].map((h, i) => String(h).trim() || `Col_${i + 1}`);
-        return rows.slice(hIdx + 1).map(r => {
-          const obj = {};
-          headers.forEach((h, i) => { obj[h] = r[i] !== undefined ? String(r[i]).trim() : ""; });
-          return obj;
+      const headers = activeColIndexes.map((colIdx, i) =>
+        String(rawHeaders[colIdx] || "").trim() || `Col_${i + 1}`
+      );
+
+      const cleanRows = [];
+      for (let r = headerIdx + 1; r < rawRows.length; r++) {
+        const rowArr = rawRows[r];
+        const obj = {};
+        let hasValue = false;
+
+        activeColIndexes.forEach((colIdx, i) => {
+          const val = rowArr[colIdx] !== undefined ? String(rowArr[colIdx]).trim() : "";
+          if (val !== "") hasValue = true;
+          obj[headers[i]] = val;
         });
-      } catch (e) {
-        return [];
+
+        if (hasValue) cleanRows.push(obj);
       }
+
+      return cleanRows;
     }
 
     async function loadSingleSheet(gid) {
-      const gvizResult = await fetchSheetGviz(gid);
-      if (gvizResult !== null) return gvizResult;
-      return await fetchSheetCsvFallback(gid);
+      // Cache-busting timestamp + cache: 'no-store' forces fresh fetch on every Sync click
+      const cacheBuster = Date.now();
+      const exportUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/export?format=csv&gid=${gid}&cb=${cacheBuster}`;
+
+      try {
+        const res = await fetch(exportUrl, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const csvText = await res.text();
+        return parseCleanCsvTable(csvText);
+      } catch (err) {
+        // Fallback to GViz CSV endpoint if /export is rate-limited
+        try {
+          const gvizCsvUrl = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&gid=${gid}&cb=${cacheBuster}`;
+          const res2 = await fetch(gvizCsvUrl, { cache: "no-store" });
+          if (!res2.ok) return [];
+          const csvText2 = await res2.text();
+          return parseCleanCsvTable(csvText2);
+        } catch (e2) {
+          console.error(`Failed loading gid=${gid}:`, e2);
+          return [];
+        }
+      }
     }
 
     async function loadAllSheets() {
-      document.getElementById("syncBadge").textContent = "Syncing...";
+      const badge = document.getElementById("syncBadge");
+      const icon = document.getElementById("syncIcon");
+      badge.textContent = "Syncing live data...";
+      icon.classList.add("animate-spin", "inline-block");
+
       const results = await Promise.all(SHEETS.map(s => loadSingleSheet(s.gid)));
 
+      let totalRows = 0;
       SHEETS.forEach((s, idx) => {
         store[s.key] = results[idx] || [];
+        totalRows += store[s.key].length;
       });
 
-      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      document.getElementById("syncBadge").textContent = `Synced ${now}`;
+      icon.classList.remove("animate-spin");
+      const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      badge.textContent = `Synced ${now} (${totalRows.toLocaleString()} rows)`;
 
       document.getElementById("sheetStatusList").innerHTML = SHEETS.map(s => `
         <div class="flex justify-between">
@@ -508,17 +482,21 @@
     }
 
     function populateSlicers() {
-      const combined = [...(store.mb52 || []), ...(store.ref || []), ...(store.m641 || [])];
+      // Prioritize REF master data first (which has MATERIAL CATEGORY, MAT TYPE, S4_DESC), then MB52 & 641
+      const refRows  = store.ref || [];
+      const mb52Rows = store.mb52 || [];
+      const m641Rows = store.m641 || [];
+      const combined = [...refRows, ...mb52Rows, ...m641Rows];
 
-      const catCol  = findColumn(combined, [/category/i, /matl.*group/i, /group/i]);
-      const typeCol = findColumn(combined, [/material.*type/i, /\btype\b/i, /mtart/i]);
-      const nameCol = findColumn(combined, [/\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
-      const slocCol = findColumn(combined, [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
+      const catCol  = findColumn(combined, [/material.*category/i, /category/i, /matl.*group/i, /group/i]);
+      const typeCol = findColumn(combined, [/mat.*type/i, /material.*type/i, /\btype\b/i, /mtart/i]);
+      const nameCol = findColumn(combined, [/s4_desc/i, /\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
+      const slocCol = findColumn([...mb52Rows, ...m641Rows, ...refRows], [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
 
       fillSelect("filterCategory", combined, catCol);
       fillSelect("filterType", combined, typeCol);
       fillSelect("filterName", combined, nameCol);
-      fillSelect("filterSloc", combined, slocCol);
+      fillSelect("filterSloc", [...mb52Rows, ...m641Rows, ...refRows], slocCol);
     }
 
     function fillSelect(selectId, rows, colName) {
@@ -544,9 +522,9 @@
       const dEnd    = document.getElementById("dateEnd").value;
 
       const areaCol = findColumn(rows, [/\barea\b/i, /zone/i, /district/i, /sloc/i, /storage/i]);
-      const catCol  = findColumn(rows, [/category/i, /matl.*group/i, /group/i]);
-      const typeCol = findColumn(rows, [/material.*type/i, /\btype\b/i, /mtart/i]);
-      const nameCol = findColumn(rows, [/\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
+      const catCol  = findColumn(rows, [/material.*category/i, /category/i, /matl.*group/i, /group/i]);
+      const typeCol = findColumn(rows, [/mat.*type/i, /material.*type/i, /\btype\b/i, /mtart/i]);
+      const nameCol = findColumn(rows, [/s4_desc/i, /\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
       const slocCol = findColumn(rows, [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
       const dateCol = findColumn(rows, [/date/i, /posting/i, /budat/i, /created/i]);
 
@@ -630,7 +608,7 @@
     function renderCharts(mb52Rows, m641Rows, m101Rows, trendRows) {
       Chart.defaults.font.family = "'Poppins', sans-serif";
 
-      const matCol = findColumn(mb52Rows, [/\bname\b/i, /description/i, /maktx/i, /material/i]);
+      const matCol = findColumn(mb52Rows, [/s4_desc/i, /\bname\b/i, /description/i, /maktx/i, /material/i]);
       const qtyCol = findColumn(mb52Rows, [/unrestricted/i, /base.*stock/i, /stock/i, /qty/i, /quantity/i]);
 
       const matMap = {};
