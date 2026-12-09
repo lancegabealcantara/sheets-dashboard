@@ -150,4 +150,577 @@
         <label class="font-title block text-xs font-bold tracking-wide">Date</label>
         <div class="grid grid-cols-2 gap-1.5">
           <input type="date" id="dateStart" value="2026-01-01" class="slicer-select text-[11px] rounded px-1.5 py-1.5 w-full focus:outline-none" />
-          <input type="date" id="dateEnd" value="2026-12-31" class="s
+          <input type="date" id="dateEnd" value="2026-12-31" class="slicer-select text-[11px] rounded px-1.5 py-1.5 w-full focus:outline-none" />
+        </div>
+        <div class="flex items-center gap-1 pt-1">
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-700"></span>
+          <div class="h-1 flex-1 bg-slate-900/70 rounded"></div>
+          <span class="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-700"></span>
+        </div>
+      </div>
+
+      <!-- MATERIAL CATEGORY -->
+      <div class="space-y-1">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Material Category</label>
+        <select id="filterCategory" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
+          <option value="ALL">All</option>
+        </select>
+      </div>
+
+      <!-- MATERIAL TYPE -->
+      <div class="space-y-1">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Material Type</label>
+        <select id="filterType" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
+          <option value="ALL">All</option>
+        </select>
+      </div>
+
+      <!-- NAME -->
+      <div class="space-y-1">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Name</label>
+        <select id="filterName" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
+          <option value="ALL">All</option>
+        </select>
+      </div>
+
+      <!-- STORAGE LOCATION -->
+      <div class="space-y-1">
+        <label class="font-title block text-[11px] font-bold uppercase tracking-wider">Storage Location</label>
+        <select id="filterSloc" class="slicer-select w-full rounded px-2 py-1.5 text-xs font-medium focus:outline-none">
+          <option value="ALL">All</option>
+        </select>
+      </div>
+
+      <!-- Reset Filters Button -->
+      <div class="pt-2 border-t border-white/20">
+        <button onclick="resetFilters()" class="font-title w-full py-1.5 px-3 bg-white text-[#cf3a43] hover:bg-slate-100 font-bold text-xs rounded shadow-sm transition">
+          Reset All Filters
+        </button>
+      </div>
+
+      <!-- Connected Sheet Status Mini-List -->
+      <div class="pt-2 border-t border-white/20 space-y-1">
+        <p class="font-title text-[10px] font-bold uppercase tracking-wider text-white/85">Connected SAP Tabs</p>
+        <div id="sheetStatusList" class="text-[11px] space-y-0.5 text-white/90">
+          <p>Loading sheets...</p>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- RIGHT MAIN DASHBOARD CANVAS -->
+    <main class="flex-1 p-4 sm:p-6 space-y-6 overflow-x-hidden">
+
+      <!-- TOP 5 KPI CARDS -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        
+        <!-- 1. BASE STOCK -->
+        <div class="kpi-card text-white text-center">
+          <div class="kpi-header py-1.5 px-3">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Base Stock</h2>
+          </div>
+          <div class="py-5 px-3">
+            <p id="kpiBaseStock" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subBaseStock" class="text-[11px] text-white/85 mt-1 font-normal">MB52 Unrestricted</p>
+          </div>
+        </div>
+
+        <!-- 2. THRESHOLD -->
+        <div class="kpi-card text-white text-center">
+          <div class="kpi-header py-1.5 px-3">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Threshold</h2>
+          </div>
+          <div class="py-5 px-3">
+            <p id="kpiThreshold" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subThreshold" class="text-[11px] text-white/85 mt-1 font-normal">REF / MRP Min Level</p>
+          </div>
+        </div>
+
+        <!-- 3. CONSUMED -->
+        <div class="kpi-card text-white text-center">
+          <div class="kpi-header py-1.5 px-3">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Consumed</h2>
+          </div>
+          <div class="py-5 px-3">
+            <p id="kpiConsumed" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subConsumed" class="text-[11px] text-white/85 mt-1 font-normal">641 Issuance Qty</p>
+          </div>
+        </div>
+
+        <!-- 4. REPLENISHMENT -->
+        <div class="kpi-card text-white text-center">
+          <div class="kpi-header py-1.5 px-3">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Replenishment</h2>
+          </div>
+          <div class="py-5 px-3">
+            <p id="kpiReplenishment" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subReplenishment" class="text-[11px] text-white/85 mt-1 font-normal">101 Receipt / Open PO</p>
+          </div>
+        </div>
+
+        <!-- 5. COST -->
+        <div class="kpi-card text-white text-center">
+          <div class="kpi-header py-1.5 px-3">
+            <h2 class="text-xs sm:text-sm font-extrabold uppercase tracking-wider">Cost</h2>
+          </div>
+          <div class="py-5 px-3">
+            <p id="kpiCost" class="kpi-value text-2xl sm:text-3xl font-extrabold tracking-tight">--</p>
+            <p id="subCost" class="text-[11px] text-white/85 mt-1 font-normal">Total Valuation (PHP)</p>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- MIDDLE CHARTS SECTION -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+          <div class="mb-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Stock vs. Threshold & Consumption by Material</h3>
+            <p class="text-[11px] text-slate-500">Top materials comparing MB52 Stock, Threshold & 641 Consumed</p>
+          </div>
+          <div class="h-64">
+            <canvas id="stockBarChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-4">
+          <div class="mb-3">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Monthly Consumption & Replenishment Trend</h3>
+            <p class="text-[11px] text-slate-500">Movement volume from TREND / 641 / 101 logs</p>
+          </div>
+          <div class="h-64">
+            <canvas id="trendLineChart"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- BOTTOM DATA TABLE & TAB INSPECTOR -->
+      <section class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-slate-50 border-b border-slate-200 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0" id="tableTabs"></div>
+
+          <div class="flex items-center gap-2">
+            <input
+              type="text"
+              id="tableSearch"
+              placeholder="Search material, code, PO..."
+              class="border border-slate-300 rounded px-2.5 py-1 text-xs w-48 sm:w-56 focus:outline-none focus:border-[#cf3a43]"
+            />
+            <span id="rowCountBadge" class="text-[11px] font-medium text-slate-500 whitespace-nowrap">0 rows</span>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[420px]">
+          <table class="w-full text-left text-xs whitespace-nowrap">
+            <thead id="dataTableHead" class="font-title bg-[#cf3a43] text-white uppercase tracking-wider sticky top-0"></thead>
+            <tbody id="dataTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. GOOGLE APPS SCRIPT WEB APP ENDPOINT
+    // ==========================================
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxXelRrx0Jrx4cLUhAnxIj8XUcPrk681VNEdDz6Zo2fnAvDIKGW3r3VS8JrZ8ltDtG2/exec";
+
+    const SHEETS = [
+      { key: "mb52",    label: "MB52" },
+      { key: "po",      label: "PO" },
+      { key: "me2n",    label: "ME2N" },
+      { key: "m641",    label: "641",     apiKey: "641" },
+      { key: "m101",    label: "101",     apiKey: "101" },
+      { key: "mb25",    label: "MB25" },
+      { key: "mrp",     label: "MRP" },
+      { key: "trend",   label: "TREND" },
+      { key: "fallout", label: "FALLOUT" },
+      { key: "ref",     label: "REF" }
+    ];
+
+    // ==========================================
+    // 2. STATE
+    // ==========================================
+    const store = {};
+    let selectedArea = "ALL";
+    let activeTableTab = "mb52";
+    let stockBarChart = null;
+    let trendLineChart = null;
+
+    // ==========================================
+    // 3. DIRECT APPS SCRIPT LOADER (INSTANT & CORS-FREE)
+    // ==========================================
+    async function loadAllSheets() {
+      const badge = document.getElementById("syncBadge");
+      const icon = document.getElementById("syncIcon");
+
+      badge.textContent = "Syncing live data...";
+      icon.classList.add("animate-spin", "inline-block");
+
+      try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?t=${Date.now()}`, {
+          method: "GET",
+          redirect: "follow"
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        let totalRows = 0;
+        SHEETS.forEach(s => {
+          const sourceKey = s.apiKey || s.key;
+          // Match case-insensitively in case tab names differ in casing
+          const matchedKey = Object.keys(data).find(k => k.toLowerCase() === sourceKey.toLowerCase());
+          store[s.key] = matchedKey ? (data[matchedKey] || []) : [];
+          totalRows += store[s.key].length;
+        });
+
+        const now = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        badge.textContent = `Synced ${now} (${totalRows.toLocaleString()} rows)`;
+      } catch (err) {
+        console.error("Sync error:", err);
+        badge.textContent = "Sync failed - check Web App access";
+      } finally {
+        icon.classList.remove("animate-spin");
+        document.getElementById("sheetStatusList").innerHTML = SHEETS.map(s => `
+          <div class="flex justify-between">
+            <span>${s.label}</span>
+            <span class="font-semibold">${(store[s.key] || []).length}</span>
+          </div>
+        `).join("");
+
+        populateSlicers();
+        renderTableTabs();
+        updateDashboard();
+      }
+    }
+
+    // ==========================================
+    // 4. SLICER & COLUMN DETECTION HELPERS
+    // ==========================================
+    function findColumn(rows, patterns) {
+      if (!rows || !rows.length) return null;
+      const headers = Object.keys(rows[0]);
+      for (const pat of patterns) {
+        const match = headers.find(h => pat.test(h));
+        if (match) return match;
+      }
+      return null;
+    }
+
+    function parseNum(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      const n = parseFloat(String(val).replace(/[^0-9.-]+/g, ""));
+      return isNaN(n) ? 0 : n;
+    }
+
+    function formatCompact(num) {
+      if (Math.abs(num) >= 1_000_000) return (num / 1_000_000).toFixed(2) + "M";
+      if (Math.abs(num) >= 1_000) return Math.round(num / 1_000) + "K";
+      return Math.round(num).toLocaleString();
+    }
+
+    function formatPhp(num) {
+      if (Math.abs(num) >= 1_000_000) return "Php" + (num / 1_000_000).toFixed(2) + "M";
+      if (Math.abs(num) >= 1_000) return "Php" + (num / 1_000).toFixed(1) + "K";
+      return "Php" + num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function populateSlicers() {
+      const refRows  = store.ref || [];
+      const mb52Rows = store.mb52 || [];
+      const m641Rows = store.m641 || [];
+      const combined = [...refRows, ...mb52Rows, ...m641Rows];
+
+      const catCol  = findColumn(combined, [/material.*category/i, /category/i, /matl.*group/i, /group/i]);
+      const typeCol = findColumn(combined, [/mat.*type/i, /material.*type/i, /\btype\b/i, /mtart/i]);
+      const nameCol = findColumn(combined, [/s4_desc/i, /description/i, /material.*desc/i, /maktx/i, /material.*name/i]);
+      const slocCol = findColumn([...mb52Rows, ...m641Rows, ...refRows], [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
+
+      fillSelect("filterCategory", combined, catCol);
+      fillSelect("filterType", combined, typeCol);
+      fillSelect("filterName", combined, nameCol);
+      fillSelect("filterSloc", [...mb52Rows, ...m641Rows, ...refRows], slocCol);
+    }
+
+    function fillSelect(selectId, rows, colName) {
+      const sel = document.getElementById(selectId);
+      const current = sel.value;
+      if (!colName) {
+        sel.innerHTML = `<option value="ALL">All</option>`;
+        return;
+      }
+      const uniqueVals = [...new Set(rows.map(r => r[colName]).filter(Boolean))].sort();
+      sel.innerHTML = `<option value="ALL">All</option>` +
+        uniqueVals.map(v => `<option value="${v}">${v}</option>`).join("");
+      if (uniqueVals.includes(current)) sel.value = current;
+    }
+
+    function applyRowFilters(rows) {
+      if (!rows || !rows.length) return [];
+      const catVal  = document.getElementById("filterCategory").value;
+      const typeVal = document.getElementById("filterType").value;
+      const nameVal = document.getElementById("filterName").value;
+      const slocVal = document.getElementById("filterSloc").value;
+      const dStart  = document.getElementById("dateStart").value;
+      const dEnd    = document.getElementById("dateEnd").value;
+
+      const areaCol = findColumn(rows, [/\barea\b/i, /zone/i, /district/i, /sloc/i, /storage/i]);
+      const catCol  = findColumn(rows, [/material.*category/i, /category/i, /matl.*group/i, /group/i]);
+      const typeCol = findColumn(rows, [/mat.*type/i, /material.*type/i, /\btype\b/i, /mtart/i]);
+      const nameCol = findColumn(rows, [/s4_desc/i, /\bname\b/i, /description/i, /material.*desc/i, /maktx/i, /material/i]);
+      const slocCol = findColumn(rows, [/storage.*loc/i, /sloc/i, /lgort/i, /warehouse/i, /plant/i]);
+      const dateCol = findColumn(rows, [/date/i, /posting/i, /budat/i, /created/i]);
+
+      return rows.filter(r => {
+        if (selectedArea !== "ALL" && areaCol) {
+          const cellArea = String(r[areaCol] || "").toUpperCase();
+          const areaNum = selectedArea.replace("AREA ", "");
+          if (!cellArea.includes(selectedArea) && cellArea !== areaNum) return false;
+        }
+        if (catVal !== "ALL" && catCol && r[catCol] !== catVal) return false;
+        if (typeVal !== "ALL" && typeCol && r[typeCol] !== typeVal) return false;
+        if (nameVal !== "ALL" && nameCol && r[nameCol] !== nameVal) return false;
+        if (slocVal !== "ALL" && slocCol && r[slocCol] !== slocVal) return false;
+
+        if (dateCol && r[dateCol]) {
+          const parsedDate = new Date(r[dateCol]);
+          if (!isNaN(parsedDate)) {
+            if (dStart && parsedDate < new Date(dStart)) return false;
+            if (dEnd && parsedDate > new Date(dEnd + "T23:59:59")) return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    // ==========================================
+    // 5. KPI & VISUALIZATION ENGINE
+    // ==========================================
+    function updateDashboard() {
+      const mb52Rows = applyRowFilters(store.mb52 || []);
+      const refRows  = applyRowFilters(store.ref || []);
+      const mrpRows  = applyRowFilters(store.mrp || []);
+      const m641Rows = applyRowFilters(store.m641 || []);
+      const m101Rows = applyRowFilters(store.m101 || []);
+      const poRows   = applyRowFilters(store.po || []);
+      const me2nRows = applyRowFilters(store.me2n || []);
+      const trendRows= applyRowFilters(store.trend || []);
+
+      // 1. BASE STOCK
+      const stockQtyCol = findColumn(mb52Rows, [/unrestricted/i, /base.*stock/i, /stock/i, /qty/i, /quantity/i, /labst/i]);
+      const baseStockTotal = stockQtyCol
+        ? mb52Rows.reduce((s, r) => s + parseNum(r[stockQtyCol]), 0)
+        : mb52Rows.length;
+      document.getElementById("kpiBaseStock").textContent = Math.round(baseStockTotal).toLocaleString();
+
+      // 2. THRESHOLD
+      const threshSource = refRows.length ? refRows : (mrpRows.length ? mrpRows : mb52Rows);
+      const threshCol = findColumn(threshSource, [/threshold/i, /reorder/i, /safety/i, /min/i, /target/i, /qty/i]);
+      const thresholdTotal = threshCol
+        ? threshSource.reduce((s, r) => s + parseNum(r[threshCol]), 0)
+        : 0;
+      document.getElementById("kpiThreshold").textContent = Math.round(thresholdTotal).toLocaleString();
+
+      // 3. CONSUMED
+      const consCol = findColumn(m641Rows, [/consumed/i, /qty/i, /quantity/i, /menge/i, /issue/i, /total/i]);
+      const consumedTotal = consCol
+        ? m641Rows.reduce((s, r) => s + parseNum(r[consCol]), 0)
+        : m641Rows.length;
+      document.getElementById("kpiConsumed").textContent = Math.round(consumedTotal).toLocaleString();
+
+      // 4. REPLENISHMENT
+      const repSource = m101Rows.length ? m101Rows : (me2nRows.length ? me2nRows : poRows);
+      const repCol = findColumn(repSource, [/replenish/i, /receipt/i, /qty/i, /quantity/i, /menge/i, /open/i]);
+      const repTotal = repCol
+        ? repSource.reduce((s, r) => s + parseNum(r[repCol]), 0)
+        : repSource.length;
+      document.getElementById("kpiReplenishment").textContent = formatCompact(repTotal);
+
+      // 5. COST
+      const costSource = findColumn(mb52Rows, [/value/i, /cost/i, /amount/i, /price/i, /salk3/i, /netpr/i]) ? mb52Rows : (poRows.length ? poRows : m641Rows);
+      const costCol = findColumn(costSource, [/total.*cost/i, /value/i, /cost/i, /amount/i, /price/i, /salk3/i, /netpr/i]);
+      const costTotal = costCol
+        ? costSource.reduce((s, r) => s + parseNum(r[costCol]), 0)
+        : 0;
+      document.getElementById("kpiCost").textContent = formatPhp(costTotal);
+
+      renderCharts(mb52Rows, m641Rows, m101Rows, trendRows);
+      renderActiveTable();
+    }
+
+    function renderCharts(mb52Rows, m641Rows, m101Rows, trendRows) {
+      Chart.defaults.font.family = "'Poppins', sans-serif";
+
+      const matCol = findColumn(mb52Rows, [/s4_desc/i, /\bname\b/i, /description/i, /maktx/i, /material/i]);
+      const qtyCol = findColumn(mb52Rows, [/unrestricted/i, /base.*stock/i, /stock/i, /qty/i, /quantity/i]);
+
+      const matMap = {};
+      if (matCol && qtyCol) {
+        mb52Rows.forEach(r => {
+          const k = r[matCol] || "Unknown";
+          matMap[k] = (matMap[k] || 0) + parseNum(r[qtyCol]);
+        });
+      }
+      const topMats = Object.entries(matMap).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+      if (stockBarChart) stockBarChart.destroy();
+      stockBarChart = new Chart(document.getElementById("stockBarChart"), {
+        type: "bar",
+        data: {
+          labels: topMats.map(m => m[0].length > 22 ? m[0].slice(0, 22) + "…" : m[0]),
+          datasets: [{
+            label: "Base Stock",
+            data: topMats.map(m => m[1]),
+            backgroundColor: "#cf3a43",
+            borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { size: 10 }, color: "#475569" }, grid: { display: false } },
+            y: { ticks: { font: { size: 10 }, color: "#475569" }, grid: { color: "#f1f5f9" } }
+          }
+        }
+      });
+
+      const trendSource = trendRows.length ? trendRows : m641Rows;
+      const periodCol = findColumn(trendSource, [/month/i, /date/i, /week/i, /period/i, /posting/i]);
+      const valCol = findColumn(trendSource, [/consumed/i, /qty/i, /quantity/i, /total/i, /count/i]);
+
+      const trendMap = {};
+      if (periodCol) {
+        trendSource.forEach(r => {
+          const p = r[periodCol] || "N/A";
+          trendMap[p] = (trendMap[p] || 0) + (valCol ? parseNum(r[valCol]) : 1);
+        });
+      }
+      const trendEntries = Object.entries(trendMap).slice(0, 12);
+
+      if (trendLineChart) trendLineChart.destroy();
+      trendLineChart = new Chart(document.getElementById("trendLineChart"), {
+        type: "line",
+        data: {
+          labels: trendEntries.map(e => e[0]),
+          datasets: [{
+            label: "Movement Volume",
+            data: trendEntries.map(e => e[1]),
+            borderColor: "#cf3a43",
+            backgroundColor: "rgba(207, 58, 67, 0.12)",
+            fill: true,
+            tension: 0.3,
+            pointBackgroundColor: "#cf3a43"
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { font: { size: 10 }, color: "#475569" }, grid: { display: false } },
+            y: { ticks: { font: { size: 10 }, color: "#475569" }, grid: { color: "#f1f5f9" } }
+          }
+        }
+      });
+    }
+
+    // ==========================================
+    // 6. BOTTOM DATA TABLE & TABS
+    // ==========================================
+    function renderTableTabs() {
+      const container = document.getElementById("tableTabs");
+      container.innerHTML = SHEETS.map(s => {
+        const count = (store[s.key] || []).length;
+        const active = activeTableTab === s.key;
+        return `
+          <button
+            onclick="switchTableTab('${s.key}')"
+            class="font-title px-3 py-1.5 rounded text-xs font-bold transition whitespace-nowrap ${
+              active
+                ? "bg-[#cf3a43] text-white shadow-sm"
+                : "bg-white text-slate-600 hover:bg-red-50 border border-slate-200"
+            }"
+          >
+            ${s.label} (${count})
+          </button>
+        `;
+      }).join("");
+    }
+
+    function switchTableTab(key) {
+      activeTableTab = key;
+      renderTableTabs();
+      renderActiveTable();
+    }
+
+    function renderActiveTable() {
+      let rows = applyRowFilters(store[activeTableTab] || []);
+      const q = document.getElementById("tableSearch").value.trim().toLowerCase();
+      if (q) {
+        rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(q)));
+      }
+
+      document.getElementById("rowCountBadge").textContent = `${rows.length.toLocaleString()} rows`;
+
+      if (!rows.length) {
+        document.getElementById("dataTableHead").innerHTML = "";
+        document.getElementById("dataTableBody").innerHTML =
+          `<tr><td class="p-6 text-center text-slate-400">No records match the current filters in ${activeTableTab.toUpperCase()}.</td></tr>`;
+        return;
+      }
+
+      const headers = Object.keys(rows[0]);
+      document.getElementById("dataTableHead").innerHTML =
+        `<tr>${headers.map(h => `<th class="px-3.5 py-2.5 font-bold">${h}</th>`).join("")}</tr>`;
+
+      document.getElementById("dataTableBody").innerHTML = rows.slice(0, 100).map((r, idx) =>
+        `<tr class="${idx % 2 === 0 ? "bg-white" : "bg-slate-50/70"} hover:bg-red-50/60 transition">
+          ${headers.map(h => `<td class="px-3.5 py-2 text-slate-700">${r[h] ?? ""}</td>`).join("")}
+        </tr>`
+      ).join("");
+    }
+
+    // ==========================================
+    // 7. AREA & SLICER EVENT HANDLERS
+    // ==========================================
+    function selectArea(area) {
+      selectedArea = (selectedArea === area && area !== "ALL") ? "ALL" : area;
+
+      document.querySelectorAll("#areaButtons .area-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.area === selectedArea);
+      });
+      document.getElementById("clearAreaBtn").classList.toggle("hidden", selectedArea === "ALL");
+      updateDashboard();
+    }
+
+    function resetFilters() {
+      selectedArea = "ALL";
+      document.querySelectorAll("#areaButtons .area-btn").forEach(btn => btn.classList.remove("active"));
+      document.getElementById("clearAreaBtn").classList.add("hidden");
+
+      document.getElementById("dateStart").value = "2026-01-01";
+      document.getElementById("dateEnd").value = "2026-12-31";
+      document.getElementById("filterCategory").value = "ALL";
+      document.getElementById("filterType").value = "ALL";
+      document.getElementById("filterName").value = "ALL";
+      document.getElementById("filterSloc").value = "ALL";
+      document.getElementById("tableSearch").value = "";
+
+      updateDashboard();
+    }
+
+    ["filterCategory", "filterType", "filterName", "filterSloc", "dateStart", "dateEnd"].forEach(id => {
+      document.getElementById(id).addEventListener("change", updateDashboard);
+    });
+
+    document.getElementById("tableSearch").addEventListener("input", renderActiveTable);
+
+    // Boot
+    loadAllSheets();
+  </script>
+</body>
+</html>
